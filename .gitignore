@@ -3,3 +3,8 @@ obj/
 selftest-output/
 *.user
 *.log
+
+finish339.ps1
+finish339.log
+clean339.ps1
+clean339.log
