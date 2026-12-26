@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>KishuIzonMojiTenkenKoubou</RootNamespace>
+    <AssemblyName>KishuIzonMojiTenkenKoubou</AssemblyName>
+    <StartupObject>KishuIzonMojiTenkenKoubou.Program</StartupObject>
+    <Version>1.0.0</Version>
+    <Product>提出先別・機種依存文字点検工房 (無料版)</Product>
+    <Description>提出先プロファイル (CP932厳密 / JIS X 0208のみ / 電子申請向け) で判定基準を切り替え、Excel・CSV・テキストの内容とファイル名に含まれる機種依存文字を読み取り専用で点検する無料ツール。置換候補の提示のみで、ファイルは書き換えない。</Description>
+    <OptionStrict>On</OptionStrict>
+    <OptionExplicit>On</OptionExplicit>
+    <MyType>Empty</MyType>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>
