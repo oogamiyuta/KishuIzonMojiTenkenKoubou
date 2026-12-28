@@ -32,6 +32,6 @@ Namespace Core
         Public Property CodePoint As String = ""  ' 例: U+9AD9
         Public Property Category As String = ""   ' 拡張漢字 / Unicode専用文字 / IVS(異体字セレクタ) / 不可視文字 / 半角カナ / JIS X 0208外 / CP932外
         Public Property Reason As String = ""
-        Public Property Suggestion As String = "" ' 置換候補 (提示のみ。ファイルは書き換えない)
+        Public Property Suggestion As String = "" ' 置換候補 (承認された分だけが別ファイル保存で使われる。元ファイルは書き換えない)
     End Class
 End Namespace
