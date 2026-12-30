@@ -8,7 +8,8 @@ Namespace Core
     ' 機種依存文字の判定ロジック (UIから分離)。
     ' 検出カテゴリ: 拡張漢字 / Unicode専用文字 / IVS(異体字セレクタ) / 不可視文字 / 半角カナ /
     '               JIS X 0208外 / CP932外 (プロファイル依存)
-    ' 読み取り専用: 置換候補は提示のみで、文字列やファイルは一切書き換えない。
+    ' 判定は読み取り専用: このクラス自体は文字列やファイルを書き換えない。
+    ' 置換は ReplacementSaver が、承認された候補だけを別ファイルへの保存時に適用する。
     Public Class CharChecker
         ' 拡張漢字 (CP932のIBM/NEC拡張や互換漢字など) -> 標準字の候補
         Private Shared ReadOnly ExtendedKanji As New Dictionary(Of Integer, String) From {

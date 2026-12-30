@@ -150,6 +150,59 @@ Namespace SelfTest
                       exported.Contains("ファイル名,場所,位置") AndAlso exported.Contains("髙") AndAlso
                       exported.Contains("㋿") AndAlso exported.Contains("点検シート!B2"))
 
+                ' --- 置換候補の提示データ (検出文字 -> 候補の対応) ---
+                Dim candFindings As New List(Of Finding)()
+                candFindings.AddRange(checker.ScanText("髙橋と㋿とｱ", "test.txt", "1行目", SubmissionProfile.Cp932Strict, noDict))
+                candFindings.AddRange(checker.ScanText("髙が重複", "test.txt", "1行目", SubmissionProfile.Cp932Strict, noDict))
+                Dim candidates As List(Of ReplacementCandidate) = ReplacementSaver.BuildCandidates(candFindings)
+                Dim candMap As New Dictionary(Of String, ReplacementCandidate)()
+                For Each c In candidates
+                    candMap(c.SourceText) = c
+                Next
+                check("置換候補: 検出文字ごとに候補が対応する (髙->高, ㋿->令和, ｱ->ア)",
+                      candMap.ContainsKey("髙") AndAlso candMap("髙").CandidateText = "高" AndAlso candMap("髙").CanApply AndAlso
+                      candMap.ContainsKey("㋿") AndAlso candMap("㋿").CandidateText = "令和" AndAlso
+                      candMap.ContainsKey("ｱ") AndAlso candMap("ｱ").CandidateText = "ア")
+                check("置換候補: 同じ文字は1件にまとまり、既定は未承認",
+                      candidates.Count = 3 AndAlso Not candidates.Exists(Function(c) c.Approved))
+
+                ' --- 承認分だけの置換 (未承認・候補なしは置換しない) ---
+                For Each c In candidates
+                    If c.SourceText = "髙" Then c.Approved = True
+                Next
+                check("承認分だけ置換: 髙だけ承認すると ㋿ と ｱ はそのまま残る",
+                      ReplacementSaver.ApplyApproved("髙橋と㋿とｱ", candidates) = "高橋と㋿とｱ")
+                Dim noCand As List(Of ReplacementCandidate) =
+                    ReplacementSaver.BuildCandidates(checker.ScanText("費用は€です", "test.txt", "1行目", SubmissionProfile.Cp932Strict, noDict))
+                If noCand.Count = 1 Then noCand(0).Approved = True
+                check("承認分だけ置換: 候補のない検出 (€) は承認しても置換しない",
+                      noCand.Count = 1 AndAlso Not noCand(0).CanApply AndAlso
+                      ReplacementSaver.ApplyApproved("費用は€です", noCand) = "費用は€です")
+                Dim invisCand As List(Of ReplacementCandidate) =
+                    ReplacementSaver.BuildCandidates(checker.ScanText("あ" & ChrW(&H200B) & "い", "test.txt", "1行目", SubmissionProfile.Cp932Strict, noDict))
+                If invisCand.Count = 1 Then invisCand(0).Approved = True
+                check("承認分だけ置換: 不可視文字は承認で削除される",
+                      invisCand.Count = 1 AndAlso invisCand(0).CanApply AndAlso invisCand(0).CandidateText = "" AndAlso
+                      ReplacementSaver.ApplyApproved("あ" & ChrW(&H200B) & "い", invisCand) = "あい")
+
+                ' --- 別ファイルへ保存 (元ファイルは変わらない / 元ファイルへの保存は拒否) ---
+                Dim srcPath As String = Path.Combine(workDir, "replace-src.txt")
+                Dim dstPath As String = Path.Combine(workDir, "replace-dst.txt")
+                Dim srcText As String = "髙橋と㋿です"
+                File.WriteAllText(srcPath, srcText, New UTF8Encoding(True))
+                Dim appliedCount As Integer = ReplacementSaver.SaveReplacedCopy(srcPath, dstPath, candidates)
+                check("別ファイル保存: 承認した 髙->高 だけが保存先に反映される",
+                      appliedCount = 1 AndAlso File.ReadAllText(dstPath, Encoding.UTF8) = "高橋と㋿です")
+                check("別ファイル保存: 元ファイルは変更されていない",
+                      File.ReadAllText(srcPath, Encoding.UTF8) = srcText)
+                Dim samePathRejected As Boolean = False
+                Try
+                    ReplacementSaver.SaveReplacedCopy(srcPath, srcPath, candidates)
+                Catch ex As InvalidOperationException
+                    samePathRejected = True
+                End Try
+                check("別ファイル保存: 保存先が元ファイルと同じ場合は拒否される", samePathRejected)
+
                 ' --- 例外辞書ファイルの読み込み ---
                 Dim dictPath As String = Path.Combine(workDir, "exceptions.txt")
                 File.WriteAllText(dictPath, "# 例外辞書" & Environment.NewLine & "髙橋" & Environment.NewLine & "渡邊", New UTF8Encoding(True))
