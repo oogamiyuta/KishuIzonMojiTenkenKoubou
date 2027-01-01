@@ -11,13 +11,14 @@ Namespace Core
         Public Sub Export(findings As List(Of Finding), path As String)
             Try
                 Dim sb As New StringBuilder()
-                sb.AppendLine("ファイル名,場所,位置,対象文字,コード,カテゴリ,理由,置換候補")
+                sb.AppendLine("ファイル名,場所,位置,対象文字,コード,カテゴリ,理由,置換候補,行番号,前後文")
                 If findings IsNot Nothing Then
                     For Each f In findings
                         sb.AppendLine(String.Join(",", Escape(f.FileName), Escape(f.Location),
                                                   (f.Position + 1).ToString(), Escape(f.Text),
                                                   Escape(f.CodePoint), Escape(f.Category),
-                                                  Escape(f.Reason), Escape(f.Suggestion)))
+                                                  Escape(f.Reason), Escape(f.Suggestion),
+                                                  f.LineNumber.ToString(), Escape(f.ContextText)))
                     Next
                 End If
                 File.WriteAllText(path, sb.ToString(), New UTF8Encoding(True))
