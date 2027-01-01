@@ -203,6 +203,63 @@ Namespace SelfTest
                 End Try
                 check("別ファイル保存: 保存先が元ファイルと同じ場合は拒否される", samePathRejected)
 
+                ' --- hub 361: 行番号と前後文の保持、該当行への移動 ---
+                Dim ctxSrc As String = "対象の髙橋さんです"
+                Dim ctxFindings = checker.ScanText(ctxSrc, "test.txt", "1行目", SubmissionProfile.Cp932Strict, noDict)
+                If ctxFindings.Count = 1 Then FindingContext.FillContext(ctxFindings(0), ctxSrc)
+                check("hub361: 前後文に対象文字と前後の文が含まれる",
+                      ctxFindings.Count = 1 AndAlso ctxFindings(0).ContextText.Contains("対象の") AndAlso
+                      ctxFindings(0).ContextText.Contains("【髙】") AndAlso ctxFindings(0).ContextText.Contains("橋さん"))
+                check("hub361: 該当行の全文と列番号 (4列目) が保持される",
+                      ctxFindings.Count = 1 AndAlso ctxFindings(0).LineText = ctxSrc AndAlso ctxFindings(0).ColumnNumber = 4)
+                Dim multiSrc As String = "1行目です" & vbLf & "次の髙です"
+                Dim multiFindings = checker.ScanText(multiSrc, "test.txt", "1行目", SubmissionProfile.Cp932Strict, noDict)
+                If multiFindings.Count = 1 Then FindingContext.FillContext(multiFindings(0), multiSrc)
+                check("hub361: 複数行テキストでは行番号が2になる",
+                      multiFindings.Count = 1 AndAlso multiFindings(0).LineNumber = 2 AndAlso multiFindings(0).LineText = "次の髙です")
+                Dim ctxPath As String = Path.Combine(workDir, "context.txt")
+                File.WriteAllText(ctxPath, "問題ありません" & Environment.NewLine & "対象の髙橋さんです" & Environment.NewLine & "問題ありません", New UTF8Encoding(True))
+                Dim f11 = FileScanner.ScanFile(ctxPath, SubmissionProfile.Cp932Strict, noDict, checker)
+                check("hub361: ファイル走査で LineNumber=2 と前後文が付く",
+                      f11.Count = 1 AndAlso f11(0).LineNumber = 2 AndAlso f11(0).ContextText.Contains("【髙】") AndAlso
+                      f11(0).LineText = "対象の髙橋さんです")
+                Dim navLines As New List(Of String) From {"あいう", "かきくけこ", "さしす"}
+                check("hub361: 該当行の開始位置が計算できる (2行目は改行の次)",
+                      FindingContext.LineStartCharIndex(navLines, 2) = 3 + Environment.NewLine.Length AndAlso
+                      FindingContext.LineStartCharIndex(navLines, 9) = -1)
+                check("hub361: CSV書き出しに行番号と前後文の列が含まれる",
+                      exported.Contains("行番号,前後文"))
+
+                ' --- hub 375: 文字コード判定の確信度とデコードプレビュー ---
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)
+                Dim bomBytes As Byte() = Encoding.UTF8.GetPreamble().Concat(New UTF8Encoding(False).GetBytes("提出書類です")).ToArray()
+                Dim detBom = EncodingDetection.DetectFromBytes(bomBytes, 5)
+                check("hub375: UTF-8 BOMは確信度100でプレビューが読める",
+                      detBom.EncodingName.Contains("UTF-8") AndAlso detBom.Confidence = 100 AndAlso
+                      detBom.PreviewLines.Count = 1 AndAlso detBom.PreviewLines(0) = "提出書類です")
+                Dim cp932Enc As Encoding = Encoding.GetEncoding(932)
+                Dim cp932Bytes As Byte() = cp932Enc.GetBytes("提出書類を確認しました")
+                Dim detCp = EncodingDetection.DetectFromBytes(cp932Bytes, 5)
+                check("hub375: CP932のバイト列はCP932と判定され確信度80以上",
+                      detCp.EncodingName.Contains("CP932") AndAlso detCp.Confidence >= 80 AndAlso Not detCp.IsLowConfidence AndAlso
+                      detCp.PreviewLines.Count = 1 AndAlso detCp.PreviewLines(0) = "提出書類を確認しました")
+                Dim asciiBytes As Byte() = New ASCIIEncoding().GetBytes("hello")
+                Dim detAscii = EncodingDetection.DetectFromBytes(asciiBytes, 5)
+                check("hub375: ASCIIだけの内容は低確信度になる",
+                      detAscii.Confidence < 80 AndAlso detAscii.IsLowConfidence)
+                Dim manualPreview = EncodingDetection.PreviewLinesFromBytes(cp932Bytes, "Shift_JIS (CP932)", 5)
+                check("hub375: 手動選択した文字コードでプレビューを読み直せる",
+                      manualPreview.Count = 1 AndAlso manualPreview(0) = "提出書類を確認しました")
+                Dim cp932Path As String = Path.Combine(workDir, "cp932.txt")
+                File.WriteAllBytes(cp932Path, cp932Enc.GetBytes("提出書類です" & Environment.NewLine & "次の行です"))
+                Dim detFile = FileScanner.DetectFileEncoding(cp932Path)
+                Dim reread = FileScanner.ReadTextLines(cp932Path)
+                check("hub375: ファイル判定がCP932で、従来どおり読み戻せる",
+                      detFile.EncodingName.Contains("CP932") AndAlso reread.Count = 2 AndAlso reread(0) = "提出書類です")
+                Dim manualLines = FileScanner.ReadTextLinesWithEncoding(cp932Path, "Shift_JIS (CP932)")
+                check("hub375: 手動選択で読み直しても同じ行が得られる",
+                      manualLines.Count = 2 AndAlso manualLines(1) = "次の行です")
+
                 ' --- 例外辞書ファイルの読み込み ---
                 Dim dictPath As String = Path.Combine(workDir, "exceptions.txt")
                 File.WriteAllText(dictPath, "# 例外辞書" & Environment.NewLine & "髙橋" & Environment.NewLine & "渡邊", New UTF8Encoding(True))
